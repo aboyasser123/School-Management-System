@@ -1,0 +1,135 @@
+<?php
+session_start();
+if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
+    header("Location: ../../index.php");
+    exit();
+}
+
+include '../../db_connect.php';
+
+// جلب جميع المعلمين
+$teachers = $conn->query("SELECT Id, CONCAT(FirstName, ' ', LastName) AS full_name FROM techers");
+
+// جلب جميع الصفوف
+$classes = $conn->query("SELECT Id, className FROM classes");
+
+// معالجة إضافة المادة الجديدة
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    $subject_name = $_POST['subject_name'];
+    $teacher_id = $_POST['teacher_id'];
+    
+    // إدخال المادة الجديدة
+    $conn->query("INSERT INTO subjects (subject_name, techerid) VALUES ('$subject_name', $teacher_id)");
+    $new_subject_id = $conn->insert_id;
+    
+    // إضافة العلاقات مع الصفوف
+    if (isset($_POST['classes'])) {
+        foreach ($_POST['classes'] as $class_id) {
+            $conn->query("INSERT INTO schoolprogramme (subjectId, classId) VALUES ($new_subject_id, $class_id)");
+        }
+    }
+    
+    $_SESSION['message'] = "تم إضافة المادة بنجاح";
+    header("Location: subjects_list.php");
+    exit();
+}
+?>
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إضافة مادة جديدة</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background-color: #f4f6f9;
+            color: #2b2d42;
+            padding: 20px 0;
+        }
+        .container-main {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 0 15px;
+        }
+        .page-header {
+            margin: 2rem 0;
+            text-align: center;
+        }
+        .page-title {
+            font-weight: 700;
+            color: #3a0ca3;
+        }
+        .card-container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .btn-main {
+            background: linear-gradient(135deg, #4361ee, #4cc9f0);
+            border: none;
+            border-radius: 50px;
+            padding: 0.6rem 1.5rem;
+            font-weight: 600;
+            color: white;
+            text-decoration: none;
+        }
+        .btn-main:hover {
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body class="bg-light">
+<div class="container mt-5">
+    <h1 class="text-center mb-4">➕ إضافة مادة جديدة</h1>
+
+    <div class="card shadow-sm p-4">
+        <form method="POST">
+            <div class="mb-3">
+                <label for="subject_name" class="form-label">اسم المادة</label>
+                <input type="text" class="form-control" id="subject_name" name="subject_name" required>
+            </div>
+            
+            <div class="mb-3">
+                <label for="teacher_id" class="form-label">المعلم المسؤول</label>
+                <select class="form-select" id="teacher_id" name="teacher_id" required>
+                    <option value="">اختر المعلم</option>
+                    <?php while ($teacher = $teachers->fetch_assoc()): ?>
+                        <option value="<?= $teacher['Id'] ?>">
+                            <?= htmlspecialchars($teacher['full_name']) ?>
+                        </option>
+                    <?php endwhile; ?>
+                </select>
+            </div>
+            
+            <div class="mb-4">
+                <label class="form-label">الصفوف المرتبطة</label>
+                <div class="row">
+                    <?php while ($class = $classes->fetch_assoc()): ?>
+                        <div class="col-md-4 mb-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="classes[]" 
+                                       value="<?= $class['Id'] ?>" 
+                                       id="class_<?= $class['Id'] ?>">
+                                <label class="form-check-label" for="class_<?= $class['Id'] ?>">
+                                    <?= htmlspecialchars($class['className']) ?>
+                                </label>
+                            </div>
+                        </div>
+                    <?php endwhile; ?>
+                </div>
+            </div>
+            
+            <div class="d-flex justify-content-between">
+                <a href="javascript:history.back()" class="btn btn-secondary">رجوع</a>
+                <button type="submit" class="btn btn-main">إضافة المادة</button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>
